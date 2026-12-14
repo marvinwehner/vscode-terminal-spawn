@@ -33,7 +33,7 @@ function isButton(item: unknown): item is ButtonConfig {
     typeof candidate.name === 'string' &&
     candidate.name.trim() !== '' &&
     optional(['command', 'profile', 'cwd', 'icon'], 'string') &&
-    optional(['execute', 'statusBar'], 'boolean')
+    optional(['execute', 'statusBar', 'overrideName'], 'boolean')
   );
 }
 

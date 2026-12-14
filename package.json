@@ -2,7 +2,8 @@
   "name": "terminal-spawn",
   "displayName": "Terminal Spawn",
   "description": "Configurable buttons that open a terminal with a chosen profile and run a command.",
-  "version": "0.0.1",
+  "version": "0.0.2",
+  "publisher": "MarvinWehner",
   "license": "MIT",
   "icon": "media/icon.png",
   "repository": {
@@ -177,7 +178,7 @@
                 "type": "string",
                 "pattern": "\\S",
                 "patternErrorMessage": "A name is required.",
-                "description": "Label of the button and name of the terminal."
+                "description": "Label of the button."
               },
               "command": {
                 "type": "string",
@@ -204,6 +205,11 @@
                 "type": "boolean",
                 "default": false,
                 "description": "Also show this button in the status bar."
+              },
+              "overrideName": {
+                "type": "boolean",
+                "default": false,
+                "description": "Use the name of the button as a fixed terminal title. By default the title is set by VS Code and by the program that runs in the terminal."
               }
             }
           }

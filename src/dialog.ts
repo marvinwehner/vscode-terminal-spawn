@@ -38,7 +38,7 @@ export async function promptButton(target: ButtonTarget, existing?: ButtonConfig
 
   const name = await vscode.window.showInputBox({
     title: title(1),
-    prompt: 'Name of the button and of the terminal',
+    prompt: 'Name of the button',
     value: existing?.name,
     placeHolder: 'Spawn Claude',
     ignoreFocusOut: true,
@@ -70,7 +70,7 @@ export async function promptButton(target: ButtonTarget, existing?: ButtonConfig
   }
 
   // Fields that the dialog does not ask for are carried over from the existing button.
-  return { name: name.trim(), command: command || undefined, profile, cwd, execute: existing?.execute, icon: existing?.icon, statusBar: existing?.statusBar };
+  return { name: name.trim(), command: command || undefined, profile, cwd, execute: existing?.execute, icon: existing?.icon, statusBar: existing?.statusBar, overrideName: existing?.overrideName };
 }
 
 /** Returns the profile name, undefined for the default profile, or null if the user cancelled. */

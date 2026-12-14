@@ -6,7 +6,7 @@ Example: a button named "Spawn Claude" that opens a PowerShell terminal in the p
 
 ## Features
 
-- A **Terminal Spawn** view in the activity bar that lists all buttons. A click on a button opens a new, focused terminal that is named after the button.
+- A **Terminal Spawn** view in the activity bar that lists all buttons. A click on a button opens a new, focused terminal.
 - A terminal profile per button, for example PowerShell, Command Prompt or Git Bash.
 - A working directory per button, including a specific folder of a multi-root workspace.
 - Optional status bar items for the buttons you use most.
@@ -45,13 +45,14 @@ Buttons are stored in the setting `terminalSpawn.buttons`.
 
 | Field | Required | Description |
 |---|---|---|
-| `name` | yes | Label of the button and name of the terminal. |
+| `name` | yes | Label of the button. |
 | `command` | no | Command that is typed into the new terminal. Without it, a plain terminal opens. |
 | `profile` | no | Name of a terminal profile. Without it, the default profile is used. |
 | `cwd` | no | Working directory of the terminal. See below. |
 | `execute` | no | Set to `false` to type the command without submitting it. This is not possible for a command with line breaks. |
 | `icon` | no | ID of a [product icon](https://code.visualstudio.com/api/references/icons-in-labels#icon-listing). |
 | `statusBar` | no | Set to `true` to also show the button in the status bar. |
+| `overrideName` | no | Set to `true` to use the name of the button as a fixed terminal title. By default the title is set by VS Code and by the program that runs in the terminal, so tools such as Claude Code can name their terminal. |
 
 ### Where buttons are stored
 

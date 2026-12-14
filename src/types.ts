@@ -8,6 +8,7 @@ export interface ButtonConfig {
   execute?: boolean;
   icon?: string;
   statusBar?: boolean;
+  overrideName?: boolean;
 }
 
 export type ButtonScope = 'user' | 'workspace' | 'folder';

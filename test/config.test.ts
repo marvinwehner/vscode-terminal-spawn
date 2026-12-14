@@ -23,7 +23,7 @@ suite('buttons configuration', () => {
   teardown(reset);
 
   test('parseButtons skips invalid entries and keeps the original index', () => {
-    const raw = [{ name: 'A' }, { command: 'no name' }, 'text', { name: 'B', command: 5 }, { name: 'C', command: 'c' }, { name: 'D', execute: 'false' }, { name: 'E', statusBar: 'yes' }, { name: '  ' }];
+    const raw = [{ name: 'A' }, { command: 'no name' }, 'text', { name: 'B', command: 5 }, { name: 'C', command: 'c' }, { name: 'D', execute: 'false' }, { name: 'E', statusBar: 'yes' }, { name: 'F', overrideName: 1 }, { name: '  ' }];
     assert.deepStrictEqual(parseButtons(raw, USER).map((entry) => [entry.button.name, entry.index]), [['A', 0], ['C', 4]]);
     assert.deepStrictEqual(parseButtons('not an array', USER), []);
   });
@@ -100,11 +100,11 @@ suite('buttons configuration', () => {
       assert.ok(commands.includes('terminalSpawn.' + id), id);
     }
 
-    await addButton(USER, { name: 'FromCommand' });
+    await addButton(USER, { name: 'FromCommand', overrideName: true });
     await vscode.commands.executeCommand('terminalSpawn.run', { button: { name: 'Crafted', command: 'echo crafted' }, scope: 'user', index: 0 });
     assert.strictEqual(vscode.window.terminals.find((candidate) => candidate.name === 'Crafted'), undefined);
     await vscode.commands.executeCommand('terminalSpawn.pinToStatusBar', { button: { name: 'Crafted' }, scope: 'user', index: 0 });
-    assert.deepStrictEqual(userValue(), [{ name: 'FromCommand' }]);
+    assert.deepStrictEqual(userValue(), [{ name: 'FromCommand', overrideName: true }]);
 
     await vscode.commands.executeCommand('terminalSpawn.run', find('FromCommand'));
     const terminal = vscode.window.terminals.find((candidate) => candidate.name === 'FromCommand');

@@ -48,7 +48,7 @@ suite('spawnButton', () => {
   }
 
   test('default profile runs the command in an absolute cwd', async () => {
-    const terminal = await run({ name: 'Default', command: 'echo ok > marker.txt', cwd: dir }, path.join(dir, 'marker.txt'));
+    const terminal = await run({ name: 'Default', command: 'echo ok > marker.txt', cwd: dir, overrideName: true }, path.join(dir, 'marker.txt'));
     assert.strictEqual(terminal.name, 'Default');
   });
 
@@ -68,7 +68,7 @@ suite('spawnButton', () => {
     if (process.platform !== 'win32') {
       return this.skip();
     }
-    const terminal = await run({ name: 'PS', profile: 'PowerShell', command: 'Set-Content -Path marker.txt -Value $PSVersionTable.PSVersion', cwd: dir }, path.join(dir, 'marker.txt'));
+    const terminal = await run({ name: 'PS', profile: 'PowerShell', command: 'Set-Content -Path marker.txt -Value $PSVersionTable.PSVersion', cwd: dir, overrideName: true }, path.join(dir, 'marker.txt'));
     assert.strictEqual(terminal.name, 'PS');
     assert.match((terminal.creationOptions as vscode.TerminalOptions).shellPath ?? '', /(pwsh|powershell)\.exe$/i);
   });
@@ -82,6 +82,27 @@ suite('spawnButton', () => {
     assert.match((terminal.creationOptions as vscode.TerminalOptions).shellPath ?? '', /cmd\.exe$/i);
     // The file exists before its content is written, so the content is waited for as well.
     await waitFor(() => fileContains(marker, /cmd\.exe/i), 'the content of ' + marker, 10000);
+  });
+
+  test('a program can set the terminal title unless overrideName is set', async function () {
+    if (process.platform !== 'win32') {
+      return this.skip();
+    }
+    // VS Code shows a title from the program for agent tools such as Claude Code, or when the template asks for it.
+    const tabs = vscode.workspace.getConfiguration('terminal.integrated.tabs');
+    await tabs.update('title', '${sequence}', vscode.ConfigurationTarget.Global);
+    try {
+      const command = 'title FromProgram & echo ok> marker.txt';
+      const free = await run({ name: 'Free', profile: 'Command Prompt', command, cwd: dir }, path.join(dir, 'marker.txt'));
+      await waitFor(() => /FromProgram/.test(free.name), 'the program to set the title', 10000);
+
+      await fs.rm(path.join(dir, 'marker.txt'));
+      const fixed = await run({ name: 'Fixed', profile: 'Command Prompt', command, cwd: dir, overrideName: true }, path.join(dir, 'marker.txt'));
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      assert.strictEqual(fixed.name, 'Fixed');
+    } finally {
+      await tabs.update('title', undefined, vscode.ConfigurationTarget.Global);
+    }
   });
 
   test('Git Bash profile', async function () {
@@ -124,6 +145,10 @@ suite('spawnButton', () => {
     await waitFor(() => fileExists(marker), marker);
     await waitFor(() => first.name === 'Fallback 1' && second.name === 'Fallback 2', 'the terminals to be renamed', 5000);
     assert.strictEqual(other.name, 'Bystander');
+
+    const unnamed = await spawnWithProfileCommand('Command Prompt', undefined).then(track);
+    assert.ok(unnamed, 'a terminal without a fixed name was created');
+    assert.ok(!/^Fallback/.test(unnamed.name));
   });
 
   test('unknown profile is reported as an error', async () => {
