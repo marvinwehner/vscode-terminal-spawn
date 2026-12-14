@@ -127,12 +127,23 @@ async function gitBashCandidates(): Promise<string[]> {
   return candidates;
 }
 
-/** Resolves a terminal profile name to its executable, or undefined if only VS Code can start it. */
-export async function resolveProfile(name: string): Promise<ResolvedProfile | undefined> {
+async function profileMap(): Promise<ProfileMap> {
   const key = platformKey();
   const detected = key === 'windows' ? windowsDefaults() : await unixDefaults();
   const configured = vscode.workspace.getConfiguration('terminal.integrated.profiles').get<ProfileMap>(key) ?? {};
-  const profile = { ...detected, ...configured }[name];
+  return { ...detected, ...configured };
+}
+
+/** Names of the profiles that resolveProfile can start on this machine. */
+export async function listProfileNames(): Promise<string[]> {
+  const names = Object.keys(await profileMap());
+  const resolved = await Promise.all(names.map(async (name) => ((await resolveProfile(name)) ? name : undefined)));
+  return resolved.filter((name): name is string => name !== undefined);
+}
+
+/** Resolves a terminal profile name to its executable, or undefined if only VS Code can start it. */
+export async function resolveProfile(name: string): Promise<ResolvedProfile | undefined> {
+  const profile = (await profileMap())[name];
   if (!profile) {
     return undefined;
   }

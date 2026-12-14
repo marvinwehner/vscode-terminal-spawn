@@ -1,7 +1,8 @@
 import { defineConfig } from '@vscode/test-cli';
 
-export default defineConfig({
-  files: 'out/test/**/*.test.js',
-  workspaceFolder: './test/fixtures/workspace',
-  mocha: { ui: 'tdd', timeout: 60000 },
-});
+const mocha = { ui: 'tdd', timeout: 60000 };
+
+export default defineConfig([
+  { label: 'single-folder', files: 'out/test/*.test.js', workspaceFolder: './test/fixtures/workspace', mocha },
+  { label: 'multi-root', files: 'out/test/multiroot/*.test.js', workspaceFolder: './test/fixtures/multiroot/multi.code-workspace', mocha },
+]);

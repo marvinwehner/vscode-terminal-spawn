@@ -4,6 +4,24 @@
   "description": "Configurable buttons that open a terminal with a chosen profile and run a command.",
   "version": "0.0.1",
   "license": "MIT",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/marvinwehner/vscode-terminal-spawn.git"
+  },
+  "bugs": {
+    "url": "https://github.com/marvinwehner/vscode-terminal-spawn/issues"
+  },
+  "homepage": "https://github.com/marvinwehner/vscode-terminal-spawn#readme",
+  "keywords": [
+    "terminal",
+    "shell",
+    "button",
+    "command",
+    "profile",
+    "workspace",
+    "multi-root"
+  ],
   "engines": {
     "vscode": "^1.95.0"
   },
@@ -11,7 +29,9 @@
     "Other"
   ],
   "main": "./dist/extension.js",
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
@@ -27,8 +47,111 @@
         "command": "terminalSpawn.run",
         "title": "Run Button",
         "category": "Terminal Spawn"
+      },
+      {
+        "command": "terminalSpawn.addButton",
+        "title": "Add Button",
+        "category": "Terminal Spawn",
+        "icon": "$(add)"
+      },
+      {
+        "command": "terminalSpawn.editButton",
+        "title": "Edit Button",
+        "category": "Terminal Spawn",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "terminalSpawn.deleteButton",
+        "title": "Delete Button",
+        "category": "Terminal Spawn",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "terminalSpawn.pinToStatusBar",
+        "title": "Show in Status Bar",
+        "category": "Terminal Spawn"
+      },
+      {
+        "command": "terminalSpawn.unpinFromStatusBar",
+        "title": "Hide from Status Bar",
+        "category": "Terminal Spawn"
+      },
+      {
+        "command": "terminalSpawn.openSettings",
+        "title": "Open Settings (JSON)",
+        "category": "Terminal Spawn",
+        "icon": "$(gear)"
       }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "terminalSpawn",
+          "title": "Terminal Spawn",
+          "icon": "$(terminal)"
+        }
+      ]
+    },
+    "views": {
+      "terminalSpawn": [
+        {
+          "id": "terminalSpawn.buttons",
+          "name": "Buttons"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "terminalSpawn.buttons",
+        "contents": "No buttons are configured yet.\n[Add Button](command:terminalSpawn.addButton)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "terminalSpawn.addButton",
+          "when": "view == terminalSpawn.buttons",
+          "group": "navigation@1"
+        },
+        {
+          "command": "terminalSpawn.openSettings",
+          "when": "view == terminalSpawn.buttons",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "terminalSpawn.editButton",
+          "when": "view == terminalSpawn.buttons && viewItem =~ /^button/",
+          "group": "inline@1"
+        },
+        {
+          "command": "terminalSpawn.deleteButton",
+          "when": "view == terminalSpawn.buttons && viewItem =~ /^button/",
+          "group": "inline@2"
+        },
+        {
+          "command": "terminalSpawn.pinToStatusBar",
+          "when": "view == terminalSpawn.buttons && viewItem == button",
+          "group": "statusBar"
+        },
+        {
+          "command": "terminalSpawn.unpinFromStatusBar",
+          "when": "view == terminalSpawn.buttons && viewItem == button.pinned",
+          "group": "statusBar"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "terminalSpawn.pinToStatusBar",
+          "when": "false"
+        },
+        {
+          "command": "terminalSpawn.unpinFromStatusBar",
+          "when": "false"
+        }
+      ]
+    },
     "configuration": {
       "title": "Terminal Spawn",
       "properties": {
@@ -87,7 +210,8 @@
     "watch": "node esbuild.js --watch",
     "vscode:prepublish": "npm run check-types && node esbuild.js --production",
     "pretest": "npm run compile && tsc -p .",
-    "test": "vscode-test"
+    "test": "vscode-test",
+    "package": "vsce package"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
@@ -95,6 +219,7 @@
     "@types/vscode": "~1.95.0",
     "@vscode/test-cli": "^0.0.16",
     "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }

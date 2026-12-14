@@ -3,6 +3,12 @@ import { resolveCwd } from './cwd';
 import { resolveProfile } from './profiles';
 import { ButtonConfig } from './types';
 
+export class ProfileNotFoundError extends Error {
+  constructor(readonly profileName: string) {
+    super('The terminal profile "' + profileName + '" is not available on this machine.');
+  }
+}
+
 /** Opens a focused terminal for the button and sends its command. Returns undefined if the user cancelled. */
 export async function spawnButton(button: ButtonConfig): Promise<vscode.Terminal | undefined> {
   const cwd = await resolveCwd(button.cwd);
@@ -44,7 +50,11 @@ export async function spawnWithProfileCommand(profileName: string, name: string)
     opened ??= terminal;
   });
   try {
-    await vscode.commands.executeCommand('workbench.action.terminal.newWithProfile', { profileName });
+    try {
+      await vscode.commands.executeCommand('workbench.action.terminal.newWithProfile', { profileName });
+    } catch {
+      throw new ProfileNotFoundError(profileName);
+    }
     for (let i = 0; i < 20 && !opened; i++) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
