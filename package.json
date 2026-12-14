@@ -1,0 +1,101 @@
+{
+  "name": "terminal-spawn",
+  "displayName": "Terminal Spawn",
+  "description": "Configurable buttons that open a terminal with a chosen profile and run a command.",
+  "version": "0.0.1",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Buttons defined in workspace settings are ignored in untrusted workspaces.",
+      "restrictedConfigurations": [
+        "terminalSpawn.buttons"
+      ]
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "terminalSpawn.run",
+        "title": "Run Button",
+        "category": "Terminal Spawn"
+      }
+    ],
+    "configuration": {
+      "title": "Terminal Spawn",
+      "properties": {
+        "terminalSpawn.buttons": {
+          "type": "array",
+          "scope": "window",
+          "default": [],
+          "markdownDescription": "Buttons that open a new terminal and run a command. User and Workspace lists are both shown.",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Label of the button and name of the terminal."
+              },
+              "command": {
+                "type": "string",
+                "description": "Command that is typed into the new terminal. Leave empty to open a plain terminal."
+              },
+              "profile": {
+                "type": "string",
+                "description": "Name of a terminal profile, for example \"PowerShell\", \"Command Prompt\" or \"Git Bash\". Leave empty to use the default profile."
+              },
+              "cwd": {
+                "type": "string",
+                "markdownDescription": "Working directory. Supports `${workspaceFolder}`, `${workspaceFolder:Name}` and `${userHome}`. A relative path is resolved against the workspace folder, or against the folder of the `.code-workspace` file in a multi-root workspace."
+              },
+              "execute": {
+                "type": "boolean",
+                "default": true,
+                "description": "Submit the command. Set to false to only type it."
+              },
+              "icon": {
+                "type": "string",
+                "markdownDescription": "ID of a [product icon](https://code.visualstudio.com/api/references/icons-in-labels#icon-listing), for example `sparkle`."
+              },
+              "statusBar": {
+                "type": "boolean",
+                "default": false,
+                "description": "Also show this button in the status bar."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "scripts": {
+    "check-types": "tsc -p . --noEmit",
+    "compile": "npm run check-types && node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "vscode:prepublish": "npm run check-types && node esbuild.js --production",
+    "pretest": "npm run compile && tsc -p .",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.19.43",
+    "@types/vscode": "~1.95.0",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^3.1.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}
