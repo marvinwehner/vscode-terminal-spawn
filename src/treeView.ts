@@ -1,21 +1,9 @@
 import * as vscode from 'vscode';
-import { readButtons, scopeLabel } from './config';
-import { ButtonEntry, ButtonScope } from './types';
+import { readButtons, sameTarget } from './config';
+import { buttonIcon, buttonTooltip, folderHint, targetLabel } from './labels';
+import { ButtonEntry, ButtonTarget } from './types';
 
-export type ButtonNode = ButtonEntry | { group: ButtonScope };
-
-export function buttonTooltip({ button, scope }: ButtonEntry): vscode.MarkdownString {
-  const tooltip = new vscode.MarkdownString();
-  tooltip.appendText(button.name + ' (' + scopeLabel(scope) + ')\n');
-  tooltip.appendText('Profile: ' + (button.profile ?? 'default') + '\n');
-  if (button.cwd) {
-    tooltip.appendText('Directory: ' + button.cwd + '\n');
-  }
-  if (button.command) {
-    tooltip.appendCodeblock(button.command, 'shellscript');
-  }
-  return tooltip;
-}
+export type ButtonNode = ButtonEntry | { group: ButtonTarget };
 
 export class ButtonTreeProvider implements vscode.TreeDataProvider<ButtonNode> {
   private readonly changed = new vscode.EventEmitter<void>();
@@ -28,22 +16,29 @@ export class ButtonTreeProvider implements vscode.TreeDataProvider<ButtonNode> {
   getChildren(node?: ButtonNode): ButtonNode[] {
     const entries = readButtons();
     if (node) {
-      return 'group' in node ? entries.filter((entry) => entry.scope === node.group) : [];
+      return 'group' in node ? entries.filter((entry) => sameTarget(entry, node.group)) : [];
     }
-    // Groups are only shown when both scopes have buttons, to keep the common case flat.
-    const scopes = new Set(entries.map((entry) => entry.scope));
-    return scopes.size > 1 ? [{ group: 'workspace' }, { group: 'user' }] : entries;
+    const groups: ButtonTarget[] = [];
+    for (const entry of entries) {
+      if (!groups.some((group) => sameTarget(group, entry))) {
+        groups.push({ scope: entry.scope, folder: entry.folder });
+      }
+    }
+    // Groups are only shown when buttons come from more than one place, to keep the common case flat.
+    return groups.length > 1 ? groups.map((group) => ({ group })) : entries;
   }
 
   getTreeItem(node: ButtonNode): vscode.TreeItem {
     if ('group' in node) {
-      const group = new vscode.TreeItem(scopeLabel(node.group), vscode.TreeItemCollapsibleState.Expanded);
+      const group = new vscode.TreeItem(targetLabel(node.group), vscode.TreeItemCollapsibleState.Expanded);
+      group.id = node.group.scope + ':' + (node.group.folder?.uri.toString() ?? '');
+      group.description = node.group.scope === 'folder' ? ['Folder', folderHint(node.group)].filter(Boolean).join(' ') : undefined;
       group.contextValue = 'group';
       return group;
     }
     const item = new vscode.TreeItem(node.button.name);
     item.description = node.button.command;
-    item.iconPath = new vscode.ThemeIcon(node.button.icon ?? 'terminal');
+    item.iconPath = new vscode.ThemeIcon(buttonIcon(node.button));
     item.tooltip = buttonTooltip(node);
     item.contextValue = node.button.statusBar ? 'button.pinned' : 'button';
     item.command = { command: 'terminalSpawn.run', title: 'Run Button', arguments: [node] };

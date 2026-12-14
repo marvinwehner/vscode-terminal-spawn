@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
-import { SETTING, addButton, deleteButton, readButtons, scopeLabel, updateButton, workspaceScopeAvailable } from './config';
-import { promptButton, promptScope } from './dialog';
+import { SETTING, addButton, deleteButton, findEntry, readButtons, updateButton, workspaceTargets } from './config';
+import { promptButton, promptTarget } from './dialog';
+import { escapeIcons, targetLabel } from './labels';
 import { ProfileNotFoundError, spawnButton } from './spawn';
 import { StatusBarButtons } from './statusBar';
 import { ButtonTreeProvider } from './treeView';
@@ -23,6 +24,7 @@ export function activate(context: vscode.ExtensionContext): void {
         refresh();
       }
     }),
+    vscode.workspace.onDidChangeWorkspaceFolders(refresh),
     vscode.workspace.onDidGrantWorkspaceTrust(refresh),
     register('terminalSpawn.run', run),
     register('terminalSpawn.addButton', add),
@@ -44,21 +46,21 @@ function register(id: string, handler: (arg: unknown) => Promise<void>): vscode.
   });
 }
 
-function isEntry(arg: unknown): arg is ButtonEntry {
-  return typeof arg === 'object' && arg !== null && 'button' in arg && 'scope' in arg;
-}
-
-// Commands get the entry from the tree view or status bar, and ask for it when run from the command palette.
+// An argument from the tree view or status bar is looked up in the settings again, and without one the user picks.
 async function entryFrom(arg: unknown, placeHolder: string): Promise<ButtonEntry | undefined> {
-  if (isEntry(arg)) {
-    return arg;
+  if (arg !== undefined) {
+    const entry = findEntry(arg);
+    if (!entry) {
+      throw new Error('This button no longer exists in the settings.');
+    }
+    return entry;
   }
   const entries = readButtons();
   if (!entries.length) {
     void vscode.window.showInformationMessage('Terminal Spawn: No buttons are configured yet.');
     return undefined;
   }
-  const items = entries.map((entry) => ({ label: entry.button.name, description: scopeLabel(entry.scope), detail: entry.button.command, entry }));
+  const items = entries.map((entry) => ({ label: escapeIcons(entry.button.name), description: targetLabel(entry), detail: entry.button.command && escapeIcons(entry.button.command), entry }));
   return (await vscode.window.showQuickPick(items, { placeHolder }))?.entry;
 }
 
@@ -68,7 +70,7 @@ async function run(arg: unknown): Promise<void> {
     return;
   }
   try {
-    await spawnButton(entry.button);
+    await spawnButton(entry.button, entry.folder);
   } catch (error) {
     if (!(error instanceof ProfileNotFoundError)) {
       throw error;
@@ -76,22 +78,22 @@ async function run(arg: unknown): Promise<void> {
     // Workspace buttons are shared, and profile names differ between machines and operating systems.
     const choice = await vscode.window.showErrorMessage('Terminal Spawn: ' + error.message, 'Use Default Profile');
     if (choice) {
-      await spawnButton({ ...entry.button, profile: undefined });
+      await spawnButton({ ...entry.button, profile: undefined }, entry.folder);
     }
   }
 }
 
 async function add(): Promise<void> {
-  const button = await promptButton();
-  const scope = button && (await promptScope());
-  if (button && scope) {
-    await addButton(scope, button);
+  const target = await promptTarget();
+  const button = target && (await promptButton(target));
+  if (target && button) {
+    await addButton(target, button);
   }
 }
 
 async function editEntry(arg: unknown): Promise<void> {
   const entry = await entryFrom(arg, 'Select a button to edit');
-  const button = entry && (await promptButton(entry.button));
+  const button = entry && (await promptButton(entry, entry.button));
   if (entry && button) {
     await updateButton(entry, button);
   }
@@ -109,19 +111,21 @@ async function remove(arg: unknown): Promise<void> {
 }
 
 async function setPinned(arg: unknown, pinned: boolean): Promise<void> {
-  if (isEntry(arg)) {
-    await updateButton(arg, { ...arg.button, statusBar: pinned || undefined });
+  const entry = findEntry(arg);
+  if (entry) {
+    await updateButton(entry, { ...entry.button, statusBar: pinned || undefined });
   }
 }
 
 async function openSettings(): Promise<void> {
-  let command = 'workbench.action.openSettingsJson';
-  if (workspaceScopeAvailable()) {
-    const picked = await vscode.window.showQuickPick(['Workspace Settings', 'User Settings'], { placeHolder: 'Which settings file to open' });
-    if (!picked) {
-      return;
-    }
-    command = picked === 'Workspace Settings' ? 'workbench.action.openWorkspaceSettingsFile' : command;
+  const targets = workspaceTargets();
+  const options = [
+    ...(targets.length ? [{ label: 'Workspace Settings', command: 'workbench.action.openWorkspaceSettingsFile' }] : []),
+    ...(targets.some((target) => target.scope === 'folder') ? [{ label: 'Folder Settings', command: 'workbench.action.openFolderSettingsFile' }] : []),
+    { label: 'User Settings', command: 'workbench.action.openSettingsJson' },
+  ];
+  const picked = options.length > 1 ? await vscode.window.showQuickPick(options, { placeHolder: 'Which settings file to open' }) : options[0];
+  if (picked) {
+    await vscode.commands.executeCommand(picked.command, { revealSetting: { key: SETTING, edit: true } });
   }
-  await vscode.commands.executeCommand(command, { revealSetting: { key: SETTING, edit: true } });
 }

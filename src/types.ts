@@ -1,3 +1,5 @@
+import type * as vscode from 'vscode';
+
 export interface ButtonConfig {
   name: string;
   command?: string;
@@ -8,11 +10,16 @@ export interface ButtonConfig {
   statusBar?: boolean;
 }
 
-export type ButtonScope = 'user' | 'workspace';
+export type ButtonScope = 'user' | 'workspace' | 'folder';
 
-/** A button together with the settings scope and array position it was read from. */
-export interface ButtonEntry {
-  button: ButtonConfig;
+/** A settings location that holds a list of buttons. The folder is set for the folder scope only. */
+export interface ButtonTarget {
   scope: ButtonScope;
+  folder?: vscode.WorkspaceFolder;
+}
+
+/** A button together with the settings location and array position it was read from. */
+export interface ButtonEntry extends ButtonTarget {
+  button: ButtonConfig;
   index: number;
 }

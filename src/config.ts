@@ -1,16 +1,26 @@
 import * as vscode from 'vscode';
-import { ButtonConfig, ButtonEntry, ButtonScope } from './types';
+import { ButtonConfig, ButtonEntry, ButtonTarget } from './types';
 
 const SECTION = 'terminalSpawn';
 const KEY = 'buttons';
 export const SETTING = SECTION + '.' + KEY;
 
-export function scopeLabel(scope: ButtonScope): string {
-  return scope === 'workspace' ? 'Workspace' : 'User';
+const USER: ButtonTarget = { scope: 'user' };
+
+export function sameTarget(a: ButtonTarget, b: ButtonTarget): boolean {
+  return a.scope === b.scope && a.folder?.uri.toString() === b.folder?.uri.toString();
 }
 
-export function workspaceScopeAvailable(): boolean {
-  return vscode.workspace.isTrusted && (vscode.workspace.workspaceFolders?.length ?? 0) > 0;
+/** The settings locations besides User that can hold buttons in this window. Empty until the workspace is trusted. */
+export function workspaceTargets(): ButtonTarget[] {
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  const workspaceFile = vscode.workspace.workspaceFile;
+  if (!vscode.workspace.isTrusted || (!workspaceFile && !folders.length)) {
+    return [];
+  }
+  // Without a .code-workspace file, the settings of the single folder are the workspace settings.
+  const folderTargets = workspaceFile ? folders.map((folder): ButtonTarget => ({ scope: 'folder', folder })) : [];
+  return [{ scope: 'workspace' }, ...folderTargets];
 }
 
 function isButton(item: unknown): item is ButtonConfig {
@@ -18,53 +28,102 @@ function isButton(item: unknown): item is ButtonConfig {
     return false;
   }
   const candidate = item as Record<string, unknown>;
-  const optionalStrings = ['command', 'profile', 'cwd', 'icon'].every((key) => candidate[key] === undefined || typeof candidate[key] === 'string');
-  return typeof candidate.name === 'string' && candidate.name.trim() !== '' && optionalStrings;
+  const optional = (keys: string[], type: string) => keys.every((key) => candidate[key] === undefined || typeof candidate[key] === type);
+  return (
+    typeof candidate.name === 'string' &&
+    candidate.name.trim() !== '' &&
+    optional(['command', 'profile', 'cwd', 'icon'], 'string') &&
+    optional(['execute', 'statusBar'], 'boolean')
+  );
 }
 
 /** Keeps the original array index of every valid entry, because edits are written back by index. */
-export function parseButtons(raw: unknown, scope: ButtonScope): ButtonEntry[] {
+export function parseButtons(raw: unknown, target: ButtonTarget): ButtonEntry[] {
   if (!Array.isArray(raw)) {
     return [];
   }
   const entries: ButtonEntry[] = [];
   raw.forEach((item, index) => {
     if (isButton(item)) {
-      entries.push({ button: item, scope, index });
+      entries.push({ ...target, button: item, index });
     }
   });
   return entries;
 }
 
-function rawButtons(scope: ButtonScope): unknown[] {
-  const inspected = vscode.workspace.getConfiguration(SECTION).inspect<unknown>(KEY);
-  const raw = scope === 'user' ? inspected?.globalValue : inspected?.workspaceValue;
-  return Array.isArray(raw) ? raw : [];
+function rawValue(target: ButtonTarget): unknown {
+  const inspected = vscode.workspace.getConfiguration(SECTION, target.folder?.uri ?? null).inspect<unknown>(KEY);
+  if (target.scope === 'user') {
+    return inspected?.globalValue;
+  }
+  return target.scope === 'workspace' ? inspected?.workspaceValue : inspected?.workspaceFolderValue;
 }
 
-/** VS Code does not merge array settings across scopes, so both scopes are read separately. */
+/** VS Code does not merge array settings across scopes, so every location is read separately. */
 export function readButtons(): ButtonEntry[] {
-  const workspace = vscode.workspace.isTrusted ? parseButtons(rawButtons('workspace'), 'workspace') : [];
-  return [...workspace, ...parseButtons(rawButtons('user'), 'user')];
+  return [...workspaceTargets(), USER].flatMap((target) => parseButtons(rawValue(target), target));
 }
 
-async function writeButtons(scope: ButtonScope, buttons: unknown[]): Promise<void> {
-  const target = scope === 'user' ? vscode.ConfigurationTarget.Global : vscode.ConfigurationTarget.Workspace;
-  await vscode.workspace.getConfiguration(SECTION).update(KEY, buttons.length ? buttons : undefined, target);
+/**
+ * Looks up the configured button that a command argument refers to. Only the location, the position
+ * and the name of the argument are used, so a caller cannot make a command act on a button of its own.
+ */
+export function findEntry(reference: unknown): ButtonEntry | undefined {
+  if (typeof reference !== 'object' || reference === null) {
+    return undefined;
+  }
+  const { scope, folder, index, button } = reference as Partial<ButtonEntry>;
+  const folderKey = typeof folder?.uri?.toString === 'function' ? folder.uri.toString() : undefined;
+  const candidates = readButtons().filter(
+    (entry) => entry.scope === scope && entry.folder?.uri.toString() === folderKey && entry.button.name === button?.name,
+  );
+  return candidates.find((entry) => entry.index === index) ?? (candidates.length === 1 ? candidates[0] : undefined);
 }
 
-export async function addButton(scope: ButtonScope, button: ButtonConfig): Promise<void> {
-  await writeButtons(scope, [...rawButtons(scope), button]);
+function storedButtons(target: ButtonTarget): unknown[] {
+  const raw = rawValue(target);
+  if (raw !== undefined && !Array.isArray(raw)) {
+    throw new Error('The setting ' + SETTING + ' is not a list. Correct it in the settings file first.');
+  }
+  return Array.isArray(raw) ? [...raw] : [];
+}
+
+// The list can change while a dialog is open, so the position is confirmed against the stored value before a write.
+function currentIndex(buttons: unknown[], entry: ButtonEntry): number {
+  const expected = JSON.stringify(entry.button);
+  if (JSON.stringify(buttons[entry.index]) === expected) {
+    return entry.index;
+  }
+  const matches = buttons.flatMap((button, index) => (JSON.stringify(button) === expected ? [index] : []));
+  if (matches.length !== 1) {
+    throw new Error('The button "' + entry.button.name + '" was changed in the meantime. Nothing was saved.');
+  }
+  return matches[0];
+}
+
+async function writeButtons(target: ButtonTarget, buttons: unknown[]): Promise<void> {
+  const configurationTarget =
+    target.scope === 'user'
+      ? vscode.ConfigurationTarget.Global
+      : target.scope === 'workspace'
+        ? vscode.ConfigurationTarget.Workspace
+        : vscode.ConfigurationTarget.WorkspaceFolder;
+  const configuration = vscode.workspace.getConfiguration(SECTION, target.folder?.uri ?? null);
+  await configuration.update(KEY, buttons.length ? buttons : undefined, configurationTarget);
+}
+
+export async function addButton(target: ButtonTarget, button: ButtonConfig): Promise<void> {
+  await writeButtons(target, [...storedButtons(target), button]);
 }
 
 export async function updateButton(entry: ButtonEntry, button: ButtonConfig): Promise<void> {
-  const buttons = [...rawButtons(entry.scope)];
-  buttons[entry.index] = button;
-  await writeButtons(entry.scope, buttons);
+  const buttons = storedButtons(entry);
+  buttons[currentIndex(buttons, entry)] = button;
+  await writeButtons(entry, buttons);
 }
 
 export async function deleteButton(entry: ButtonEntry): Promise<void> {
-  const buttons = [...rawButtons(entry.scope)];
-  buttons.splice(entry.index, 1);
-  await writeButtons(entry.scope, buttons);
+  const buttons = storedButtons(entry);
+  buttons.splice(currentIndex(buttons, entry), 1);
+  await writeButtons(entry, buttons);
 }

@@ -103,7 +103,13 @@
     "viewsWelcome": [
       {
         "view": "terminalSpawn.buttons",
-        "contents": "No buttons are configured yet.\n[Add Button](command:terminalSpawn.addButton)"
+        "contents": "No buttons are configured yet.\n[Add Button](command:terminalSpawn.addButton)",
+        "when": "isWorkspaceTrusted"
+      },
+      {
+        "view": "terminalSpawn.buttons",
+        "contents": "No User buttons are configured yet. Buttons from the workspace settings stay hidden until you trust this workspace.\n[Manage Workspace Trust](command:workbench.trust.manage)\n[Add Button](command:terminalSpawn.addButton)",
+        "when": "!isWorkspaceTrusted"
       }
     ],
     "menus": {
@@ -157,9 +163,9 @@
       "properties": {
         "terminalSpawn.buttons": {
           "type": "array",
-          "scope": "window",
+          "scope": "resource",
           "default": [],
-          "markdownDescription": "Buttons that open a new terminal and run a command. User and Workspace lists are both shown.",
+          "markdownDescription": "Buttons that open a new terminal and run a command. The lists from the User, Workspace and Folder settings are all shown.",
           "items": {
             "type": "object",
             "required": [
@@ -169,7 +175,8 @@
             "properties": {
               "name": {
                 "type": "string",
-                "minLength": 1,
+                "pattern": "\\S",
+                "patternErrorMessage": "A name is required.",
                 "description": "Label of the button and name of the terminal."
               },
               "command": {
@@ -178,16 +185,16 @@
               },
               "profile": {
                 "type": "string",
-                "description": "Name of a terminal profile, for example \"PowerShell\", \"Command Prompt\" or \"Git Bash\". Leave empty to use the default profile."
+                "description": "Name of a terminal profile, for example \"PowerShell\" or \"Git Bash\" on Windows and \"zsh\" or \"bash\" on macOS and Linux. Leave empty to use the default profile."
               },
               "cwd": {
                 "type": "string",
-                "markdownDescription": "Working directory. Supports `${workspaceFolder}`, `${workspaceFolder:Name}` and `${userHome}`. A relative path is resolved against the workspace folder, or against the folder of the `.code-workspace` file in a multi-root workspace."
+                "markdownDescription": "Working directory. Supports `${workspaceFolder}`, `${workspaceFolder:Name}` and `${userHome}`. A relative path is resolved against the folder of the `.code-workspace` file. Without a saved workspace file it is resolved against the first workspace folder, and without an open folder against the home directory. For a button in Folder settings, the folder is the base and the default."
               },
               "execute": {
                 "type": "boolean",
                 "default": true,
-                "description": "Submit the command. Set to false to only type it."
+                "description": "Submit the command. Set to false to only type it. This is not possible for a command with line breaks."
               },
               "icon": {
                 "type": "string",

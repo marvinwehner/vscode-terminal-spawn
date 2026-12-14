@@ -5,5 +5,5 @@
 - Buttons view in the activity bar that opens a terminal and runs a command.
 - Terminal profile and working directory per button.
 - Optional status bar items.
-- User and Workspace buttons.
+- User, Workspace and Folder buttons.
 - Guided dialog to add and edit buttons.
